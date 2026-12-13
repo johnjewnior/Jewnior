@@ -1,0 +1,20 @@
+{
+  "required": true,
+  "package": "com.johnjewnior.jewnior.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "accessor.GuiThemeNameAccessor",
+    "WidgetScreenScrollSoundMixin",
+    "OpenShulkerSlotClickMixin",
+    "ProxySyncMinimapMixin",
+    "ProxySyncWorldMapMixin",
+    "ProxySyncChestTrackerMixin",
+    "XaeroBaritoneElytraMixin",
+    "XaeroMapRoutesMixin",
+    "XaeroWaypointRoutesMixin",
+    "TotemPlayerModelMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

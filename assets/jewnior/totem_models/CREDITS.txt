@@ -1,0 +1,3 @@
+player_3d.json: "Spunky Custom Totem - 3D" resource pack (https://modrinth.com/resourcepack/custom-totem-3d), MIT License. Included unmodified.
+plushie.json: "Custom Totem Plushie" by sniffercraft34 (https://modrinth.com/resourcepack/custom-totem-plushie), MIT License. Included unmodified.
+At runtime the model's texture is replaced with the player's skin.
