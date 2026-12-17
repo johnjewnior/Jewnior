@@ -5,6 +5,7 @@ import com.johnjewnior.jewnior.hud.CombinedBindListHud;
 import com.johnjewnior.jewnior.hud.NowPlayingHud;
 import com.johnjewnior.jewnior.modules.AutoFarm;
 import com.johnjewnior.jewnior.modules.BedWaypoint;
+import com.johnjewnior.jewnior.modules.ElytraSwap;
 import com.johnjewnior.jewnior.modules.OpenShulker;
 import com.johnjewnior.jewnior.modules.ProxySync;
 import com.johnjewnior.jewnior.modules.SilentFireworks;
@@ -42,6 +43,7 @@ public class JewniorAddon extends MeteorAddon {
         Modules.get().add(new AutoFarm());
         Modules.get().add(new OpenShulker());
         Modules.get().add(new SilentFireworks());
+        Modules.get().add(new ElytraSwap());
         Modules.get().add(new ProxySync());
         Modules.get().add(new BedWaypoint());
         Modules.get().add(new TotemPlayerModelModule());

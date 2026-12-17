@@ -1,7 +1,7 @@
 import zipfile
 from pathlib import Path
 
-OUTPUT = Path('Jewnior-1.3.9.jar')
+OUTPUT = Path('Jewnior-1.3.10.jar')
 CLASSES = Path('build/classes')
 PRECOMPILED = Path('precompiled')
 ASSETS = Path('assets')
