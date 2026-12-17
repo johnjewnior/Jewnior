@@ -2,6 +2,7 @@ package com.johnjewnior.jewnior;
 
 import com.johnjewnior.jewnior.gui.CrazyHacksGuiTheme;
 import com.johnjewnior.jewnior.hud.CombinedBindListHud;
+import com.johnjewnior.jewnior.hud.NowPlayingHud;
 import com.johnjewnior.jewnior.modules.AutoFarm;
 import com.johnjewnior.jewnior.modules.BedWaypoint;
 import com.johnjewnior.jewnior.modules.OpenShulker;
@@ -18,7 +19,13 @@ import meteordevelopment.meteorclient.systems.hud.Hud;
 import meteordevelopment.meteorclient.systems.hud.HudGroup;
 import meteordevelopment.meteorclient.systems.modules.Category;
 import meteordevelopment.meteorclient.systems.modules.Modules;
+import meteordevelopment.meteorclient.utils.misc.MeteorStarscript;
 import net.minecraft.class_1802;
+import org.meteordev.starscript.value.Value;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 
 public class JewniorAddon extends MeteorAddon {
     public static final Category CATEGORY = new Category("Jewnior", class_1802.field_8556.method_7854());
@@ -44,7 +51,19 @@ public class JewniorAddon extends MeteorAddon {
         Commands.add(new RouteCommand("elytrapath", elytraPath));
 
         Hud.get().register(CombinedBindListHud.INFO);
+        Hud.get().register(NowPlayingHud.INFO);
         GuiThemes.add(new CrazyHacksGuiTheme());
+
+        DateTimeFormatter fmtTime24 = DateTimeFormatter.ofPattern("HH:mm");
+        DateTimeFormatter fmtTime24s = DateTimeFormatter.ofPattern("HH:mm:ss");
+        DateTimeFormatter fmtDateSlash = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+        DateTimeFormatter fmtDateMdy = DateTimeFormatter.ofPattern("MM/dd/yy");
+        MeteorStarscript.ss.set("time24", () -> Value.string(LocalTime.now().format(fmtTime24)));
+        MeteorStarscript.ss.set("time24s", () -> Value.string(LocalTime.now().format(fmtTime24s)));
+        MeteorStarscript.ss.set("date_slash", () -> Value.string(LocalDate.now().format(fmtDateSlash)));
+        MeteorStarscript.ss.set("date_mdy", () -> Value.string(LocalDate.now().format(fmtDateMdy)));
+        MeteorStarscript.ss.set("music_title", () -> Value.string(NowPlayingHud.getCurrentState().title()));
+        MeteorStarscript.ss.set("music_artist", () -> Value.string(NowPlayingHud.getCurrentState().artist()));
     }
 
     @Override

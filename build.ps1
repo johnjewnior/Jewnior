@@ -3,6 +3,7 @@ $instance = 'C:\Users\matteo\AppData\Roaming\PrismLauncher\instances\1.21.11(2)\
 $libraries = 'C:\Users\matteo\AppData\Roaming\PrismLauncher\libraries'
 
 $meteorJar = (Get-ChildItem "$instance\mods" -Filter "meteor-client*.jar" | Select-Object -First 1).FullName
+$starscriptJar = (Get-ChildItem "$instance\.fabric\processedMods" -Filter "*starscript*.jar" | Select-Object -First 1).FullName
 $baritoneJar = (Get-ChildItem "$instance\mods" -Filter "*baritone*.jar" | Select-Object -First 1).FullName
 $xaeroMinimapJar = (Get-ChildItem "$instance\mods" -Filter "xaerominimap*.jar" | Select-Object -First 1).FullName
 $xaeroWorldMapJar = (Get-ChildItem "$instance\mods" -Filter "xaeroworldmap*.jar" | Select-Object -First 1).FullName
@@ -11,6 +12,7 @@ $cp = @(
     'C:\Users\matteo\.t3\scratch\jjt\orbit-0.2.4.jar',
     "$instance\.fabric\remappedJars\minecraft-1.21.11-0.20.1\client-intermediary.jar",
     $meteorJar,
+    $starscriptJar,
     $baritoneJar,
     $xaeroMinimapJar,
     $xaeroWorldMapJar,
