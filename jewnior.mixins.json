@@ -12,7 +12,12 @@
     "XaeroBaritoneElytraMixin",
     "XaeroMapRoutesMixin",
     "XaeroWaypointRoutesMixin",
-    "TotemPlayerModelMixin"
+    "TotemPlayerModelMixin",
+    "BetterTabSettingsMixin",
+    "TabPriorityMixin",
+    "NoRenderSettingsMixin",
+    "ActionbarMixin",
+    "SignDatePlaceholderMixin"
   ],
   "injectors": {
     "defaultRequire": 1
