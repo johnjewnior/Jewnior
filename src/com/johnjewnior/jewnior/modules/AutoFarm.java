@@ -9,7 +9,10 @@ import baritone.api.process.PathingCommand;
 import baritone.api.process.PathingCommandType;
 import baritone.api.selection.ISelection;
 import com.johnjewnior.jewnior.JewniorAddon;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
+import baritone.api.Settings;
 import meteordevelopment.meteorclient.settings.BoolSetting;
 import meteordevelopment.meteorclient.settings.IntSetting;
 import meteordevelopment.meteorclient.settings.Setting;
@@ -18,6 +21,7 @@ import meteordevelopment.meteorclient.systems.modules.Module;
 import meteordevelopment.meteorclient.utils.player.FindItemResult;
 import meteordevelopment.meteorclient.utils.player.InvUtils;
 import meteordevelopment.meteorclient.utils.player.Rotations;
+import meteordevelopment.meteorclient.utils.world.BlockUtils;
 import net.minecraft.class_1268;
 import net.minecraft.class_1743;
 import net.minecraft.class_1792;
@@ -37,7 +41,10 @@ public final class AutoFarm extends Module {
     private static final Set<String> CROPS = Set.of("wheat", "carrots", "potatoes", "beetroots", "nether_wart");
     private static final Set<String> SEEDS = Set.of("wheat_seeds", "carrot", "potato", "beetroot_seeds", "nether_wart");
     private static final Set<String> TILLABLE = Set.of("dirt", "grass_block", "dirt_path", "coarse_dirt", "rooted_dirt");
-    private static final double REACH_SQ = 4.0 * 4.0;
+    // Conservative reach so server anticheats don't reject interactions.
+    private static final double REACH_SQ = 3.5 * 3.5;
+    private static final int STUCK_TICKS = 160;
+    private static final int BLACKLIST_TICKS = 600;
 
     private final SettingGroup sgGeneral = settings.getDefaultGroup();
 
@@ -68,10 +75,22 @@ public final class AutoFarm extends Module {
     private final Setting<Integer> delay = sgGeneral.add(new IntSetting.Builder()
         .name("delay")
         .description("Ticks between block interactions.")
-        .defaultValue(2)
+        .defaultValue(4)
         .range(0, 20)
         .sliderRange(0, 10)
         .build());
+
+    private final Setting<Integer> rotationDelay = sgGeneral.add(new IntSetting.Builder()
+        .name("rotation-delay")
+        .description("Ticks to wait after rotating before interacting (lets the rotation settle server-side).")
+        .defaultValue(1)
+        .range(0, 10)
+        .sliderRange(0, 10)
+        .visible(rotate::get)
+        .build());
+
+    private Target pendingRotation;
+    private int rotationWait;
 
     private final FarmProcess process = new FarmProcess();
     private IBaritone registeredBaritone;
@@ -79,6 +98,12 @@ public final class AutoFarm extends Module {
     private boolean warnedSelection;
     private boolean warnedSeeds;
     private boolean warnedHoe;
+    private final Map<class_2338, Integer> blacklist = new HashMap<>();
+    private int ticks;
+    private int targetTicks;
+    // Baritone settings overridden while farming (restored on disable).
+    private boolean savedSprint, savedParkour, savedParkourAscend, savedParkourPlace, savedBreak, savedPlace;
+    private boolean settingsSaved;
 
     public AutoFarm() {
         super(JewniorAddon.CATEGORY, "AutoFarm", "Harvests, replants and tills inside the active Baritone #sel selection.");
@@ -104,6 +129,12 @@ public final class AutoFarm extends Module {
         warnedSeeds = false;
         warnedHoe = false;
         process.reset();
+        blacklist.clear();
+        pendingRotation = null;
+        rotationWait = 0;
+        ticks = 0;
+        targetTicks = 0;
+        applySafeBaritoneSettings();
         process.active = true;
         if (registeredBaritone != baritone) {
             baritone.getPathingControlManager().registerProcess(process);
@@ -118,6 +149,50 @@ public final class AutoFarm extends Module {
         process.reset();
         IBaritone baritone = getBaritone();
         if (baritone != null) baritone.getPathingBehavior().cancelEverything();
+        restoreBaritoneSettings();
+    }
+
+    /** No sprint/parkour jumps (they trample farmland) and no breaking/placing blocks while pathing. */
+    private void applySafeBaritoneSettings() {
+        try {
+            Settings st = BaritoneAPI.getSettings();
+            if (!settingsSaved) {
+                savedSprint = st.allowSprint.value;
+                savedParkour = st.allowParkour.value;
+                savedParkourAscend = st.allowParkourAscend.value;
+                savedParkourPlace = st.allowParkourPlace.value;
+                savedBreak = st.allowBreak.value;
+                savedPlace = st.allowPlace.value;
+                settingsSaved = true;
+            }
+            st.allowSprint.value = false;
+            st.allowParkour.value = false;
+            st.allowParkourAscend.value = false;
+            st.allowParkourPlace.value = false;
+            st.allowBreak.value = false;
+            st.allowPlace.value = false;
+        } catch (Throwable ignored) {}
+    }
+
+    private void restoreBaritoneSettings() {
+        if (!settingsSaved) return;
+        try {
+            Settings st = BaritoneAPI.getSettings();
+            st.allowSprint.value = savedSprint;
+            st.allowParkour.value = savedParkour;
+            st.allowParkourAscend.value = savedParkourAscend;
+            st.allowParkourPlace.value = savedParkourPlace;
+            st.allowBreak.value = savedBreak;
+            st.allowPlace.value = savedPlace;
+        } catch (Throwable ignored) {}
+        settingsSaved = false;
+    }
+
+    private boolean isBlacklisted(class_2338 pos) {
+        Integer until = blacklist.get(pos);
+        if (until == null) return false;
+        if (until <= ticks) { blacklist.remove(pos); return false; }
+        return true;
     }
 
     private static IBaritone getBaritone() {
@@ -129,11 +204,11 @@ public final class AutoFarm extends Module {
     }
 
     private static String blockId(class_2680 state) {
-        return class_7923.field_41175.method_10221(state.method_26204()).method_12836();
+        return class_7923.field_41175.method_10221(state.method_26204()).method_12832();
     }
 
     private static String itemId(class_1799 stack) {
-        return class_7923.field_41178.method_10221(stack.method_7909()).method_12836();
+        return class_7923.field_41178.method_10221(stack.method_7909()).method_12832();
     }
 
     private static boolean isCrop(class_2680 state) {
@@ -177,7 +252,7 @@ public final class AutoFarm extends Module {
                     for (int z = min.method_10260(); z <= max.method_10260(); z++) {
                         class_2338 pos = new class_2338(x, y, z);
                         double distance = pos.method_19770(playerPos);
-                        if (distance >= nearestDistance) continue;
+                        if (distance >= nearestDistance || isBlacklisted(pos)) continue;
 
                         class_2680 state = mc.field_1687.method_8320(pos);
                         String id = blockId(state);
@@ -223,6 +298,7 @@ public final class AutoFarm extends Module {
         };
         if (target.action() != Action.HARVEST && (item == null || !item.found())) return;
 
+
         Runnable action = () -> {
             if (target.action() != Action.HARVEST) InvUtils.swap(item.slot(), true);
             if (target.action() == Action.HARVEST) {
@@ -230,16 +306,32 @@ public final class AutoFarm extends Module {
             } else {
                 class_243 hit = new class_243(target.pos().method_10263() + 0.5,
                     target.pos().method_10264() + 1.0, target.pos().method_10260() + 0.5);
-                mc.field_1761.method_2896(mc.field_1724, class_1268.field_5808,
-                    new class_3965(hit, class_2350.field_11036, target.pos(), false));
+                BlockUtils.interact(new class_3965(hit, class_2350.field_11036, target.pos(), false), class_1268.field_5808, true);
             }
-            mc.field_1724.method_6104(class_1268.field_5808);
+            if (target.action() == Action.HARVEST) mc.field_1724.method_6104(class_1268.field_5808);
             if (target.action() != Action.HARVEST) InvUtils.swapBack();
             cooldown = delay.get();
         };
 
         if (rotate.get()) {
-            Rotations.rotate(Rotations.getYaw(target.pos()), Rotations.getPitch(target.pos()), action);
+            // KekPrinter (musheor Printer) method: tick 1 = send rotation only and remember the target;
+            // after the rotation delay, re-apply the same rotation and interact in that packet's tick.
+            class_243 aim = new class_243(target.pos().method_10263() + 0.5,
+                target.pos().method_10264() + (target.action() == Action.HARVEST ? 0.5 : 1.0), target.pos().method_10260() + 0.5);
+            double yaw = Rotations.getYaw(aim), pitch = Rotations.getPitch(aim);
+            if (!target.equals(pendingRotation)) {
+                pendingRotation = target;
+                rotationWait = rotationDelay.get();
+                Rotations.rotate(yaw, pitch, 50, null);
+                return;
+            }
+            if (rotationWait > 0) {
+                rotationWait--;
+                Rotations.rotate(yaw, pitch, 50, null);
+                return;
+            }
+            pendingRotation = null;
+            Rotations.rotate(yaw, pitch, 50, action);
         } else {
             action.run();
         }
@@ -286,15 +378,28 @@ public final class AutoFarm extends Module {
                 warnedHoe = false;
             }
 
+            ticks++;
             if (cooldown > 0) cooldown--;
+            // Unreachable or stuck target: skip it for a while instead of looping forever.
+            if (target != null && (failed || ++targetTicks > STUCK_TICKS)) {
+                blacklist.put(target.pos(), ticks + BLACKLIST_TICKS);
+                target = null;
+            }
             if (target == null || !isStillValid(target)) {
                 target = findTarget(selections);
                 goal = null;
+                targetTicks = 0;
             }
             if (target == null) return new PathingCommand(null, PathingCommandType.DEFER);
 
             if (target.pos().method_19770(mc.field_1724.method_33571()) <= REACH_SQ) {
-                if (cooldown == 0) interact(target);
+                // Only interact when standing still and on the ground: avoids rubberband and trampling.
+                boolean settled = mc.field_1724.method_24828()
+                    && mc.field_1724.method_18798().method_37268() < 0.0025;
+                if (cooldown == 0 && settled) {
+                    interact(target);
+                    targetTicks = 0;
+                }
                 return new PathingCommand(null, PathingCommandType.REQUEST_PAUSE);
             }
 
